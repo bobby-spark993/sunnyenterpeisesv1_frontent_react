@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -10,9 +10,11 @@ import StatusBadge from '../../../components/StatusBadge';
 import ConfirmDialog from '../../../components/ConfirmDialog';
 import ImageUploadPreview from '../../../components/ImageUploadPreview';
 import RoleGuard from '../../../components/RoleGuard';
+import Pagination from '../../../components/Pagination';
 
 const productSchema = z.object({
   modelName: z.string().min(1, 'Model name is required'),
+  hsnCode: z.string().optional().default(''),
   companyId: z.preprocess((v) => Number(v), z.number().positive('Company is required')),
   hp: z.preprocess((v) => (v === '' || v === undefined ? undefined : Number(v)), z.number().positive('HP must be positive').optional()),
   stage: z.preprocess((v) => (v === '' || v === undefined ? undefined : Number(v)), z.number().positive('Stage must be positive').optional()),
@@ -54,6 +56,7 @@ function ProductDetailModal({ product, onClose }) {
           {[
             ['Company', product.companyName || product.companyId],
             ['Model Name', product.modelName],
+            ['HSN Code', product.hsnCode],
             ['HP', product.hp],
             ['Stage', product.stage],
             ['Suction Head', product.suctionHead],
@@ -90,7 +93,6 @@ function ProductDetailModal({ product, onClose }) {
 function ProductFormModal({ product, onClose }) {
   const isEdit = !!product;
   const [imageFile, setImageFile] = useState(null);
-  const [imageLoading, setImageLoading] = useState(false);
 
   const queryClient = useQueryClient();
 
@@ -109,6 +111,7 @@ function ProductFormModal({ product, onClose }) {
     defaultValues: product
       ? {
           modelName: product.modelName,
+          hsnCode: product.hsnCode ?? '',
           companyId: product.companyId,
           hp: product.hp ?? '',
           stage: product.stage ?? '',
@@ -127,6 +130,7 @@ function ProductFormModal({ product, onClose }) {
         }
       : {
           modelName: '',
+          hsnCode: '',
           companyId: '',
           hp: '',
           stage: '',
@@ -156,23 +160,14 @@ function ProductFormModal({ product, onClose }) {
   });
 
   const updateMutation = useMutation({
-    mutationFn: (data) => productApi.update(product.id, data),
+    mutationFn: (data) => productApi.update(product.id, data, imageFile),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['products'] });
       toast.success('Product updated');
+      setImageFile(null);
       onClose();
     },
     onError: (err) => toast.error(err.response?.data?.message || 'Failed to update'),
-  });
-
-  const updateImageMutation = useMutation({
-    mutationFn: () => productApi.updateImage(product.id, imageFile),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['products'] });
-      toast.success('Image updated');
-      setImageFile(null);
-    },
-    onError: (err) => toast.error(err.response?.data?.message || 'Failed to update image'),
   });
 
   const numericFields = ['hp', 'stage', 'suctionHead', 'deliveryHead', 'discharge', 'pipeSize', 'voltage', 'phase', 'warrantyMonths', 'price'];
@@ -189,14 +184,7 @@ function ProductFormModal({ product, onClose }) {
     }
   };
 
-  const handleImageChange = async () => {
-    if (!imageFile || !product) return;
-    setImageLoading(true);
-    await updateImageMutation.mutateAsync();
-    setImageLoading(false);
-  };
-
-  const saving = isSubmitting || createMutation.isPending || updateMutation.isPending;
+  const saving = isSubmitting || createMutation.isPending || updateMutation.isPending || (isEdit && !!imageFile && updateMutation.isPending);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 py-8">
@@ -239,6 +227,16 @@ function ProductFormModal({ product, onClose }) {
                 ))}
               </select>
               {errors.companyId && <p className="text-red-500 text-xs mt-1">{errors.companyId.message}</p>}
+            </div>
+
+            <div className="col-span-2">
+              <label className="block text-sm font-medium text-gray-700 dark:text-white/70 mb-1">HSN Code</label>
+              <input
+                type="text"
+                {...register('hsnCode')}
+                className={`w-full px-3 py-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500 transition dark:bg-gray-800 dark:border-white/20 dark:text-white/90 ${errors.hsnCode ? 'border-red-400' : 'border-gray-300'}`}
+              />
+              {errors.hsnCode && <p className="text-red-500 text-xs mt-1">{errors.hsnCode.message}</p>}
             </div>
 
             <div>
@@ -348,33 +346,15 @@ function ProductFormModal({ product, onClose }) {
             </div>
 
             <div className="col-span-4">
-              {isEdit && (
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-white/70 mb-2">Image</label>
-                  <ImageUploadPreview
-                    currentImageUrl={product.imageUrl ? `${IMAGE_BASE}${product.imageUrl}` : null}
-                    onFileSelect={setImageFile}
-                  />
-                  {imageFile && (
-                    <button
-                      type="button"
-                      onClick={handleImageChange}
-                      disabled={imageLoading}
-                      className="mt-2 px-4 py-1.5 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition disabled:opacity-50"
-                    >
-                      {imageLoading ? 'Uploading...' : 'Save Image'}
-                    </button>
-                  )}
-                </div>
-              )}
-              {!isEdit && (
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-white/70 mb-2">Image (optional)</label>
-                  <ImageUploadPreview
-                    currentImageUrl={null}
-                    onFileSelect={setImageFile}
-                  />
-                </div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-white/70 mb-2">
+                Image {isEdit ? '' : '(optional)'}
+              </label>
+              <ImageUploadPreview
+                currentImageUrl={isEdit && product.imageUrl ? `${IMAGE_BASE}${product.imageUrl}` : null}
+                onFileSelect={setImageFile}
+              />
+              {isEdit && imageFile && (
+                <p className="text-xs text-blue-500 mt-1">New image will be saved on update</p>
               )}
             </div>
 
@@ -448,7 +428,7 @@ function TableActions({ product, onEdit, onToggleStatus, onSoftDelete, onRestore
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
               </svg>
             </button>
-            <RoleGuard allowedRoles={['ADMIN']}>
+            <RoleGuard allowedRoles={['ADMIN', 'MANAGER']}>
               <button
                 onClick={() => onHardDelete(product)}
                 className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:text-red-400 dark:hover:bg-red-500/10 transition"
@@ -468,6 +448,8 @@ function TableActions({ product, onEdit, onToggleStatus, onSoftDelete, onRestore
 
 export default function ProductManagement() {
   const queryClient = useQueryClient();
+  const PAGE_SIZE = 100;
+  const [page, setPage] = useState(0);
   const [showDeleted, setShowDeleted] = useState(false);
 
   const [keyword, setKeyword] = useState('');
@@ -514,6 +496,10 @@ export default function ProductManagement() {
     },
   });
 
+  const productsList = Array.isArray(products) ? products : [];
+  const totalPages = Math.ceil(productsList.length / PAGE_SIZE);
+  const paginatedProducts = productsList.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+
   const toggleStatusMutation = useMutation({
     mutationFn: (id) => productApi.toggleStatus(id),
     onSuccess: () => {
@@ -557,6 +543,7 @@ export default function ProductManagement() {
     setPriceMin('');
     setPriceMax('');
     setCompanyFilterId('');
+    setPage(0);
   };
 
   const handleToggleStatus = (id) => toggleStatusMutation.mutate(id);
@@ -658,7 +645,7 @@ export default function ProductManagement() {
             type="text"
             placeholder="Search by model name..."
             value={keyword}
-            onChange={(e) => { setKeyword(e.target.value); setCompanyFilterId(''); }}
+            onChange={(e) => { setKeyword(e.target.value); setCompanyFilterId(''); setPage(0); }}
             className="px-3 py-2 border border-gray-200 dark:border-white/10 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500 transition bg-white dark:bg-gray-800 dark:text-white/90 dark:placeholder-white/40"
           />
           <div className="flex gap-2 items-center">
@@ -666,7 +653,7 @@ export default function ProductManagement() {
               type="number"
               placeholder="HP min"
               value={hpMin}
-              onChange={(e) => { setHpMin(e.target.value); setKeyword(''); setCompanyFilterId(''); }}
+               onChange={(e) => { setHpMin(e.target.value); setKeyword(''); setCompanyFilterId(''); setPage(0); }}
               className="w-full px-3 py-2 border border-gray-200 dark:border-white/10 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500 transition bg-white dark:bg-gray-800 dark:text-white/90 dark:placeholder-white/40"
             />
             <span className="text-gray-400 text-xs">-</span>
@@ -674,7 +661,7 @@ export default function ProductManagement() {
               type="number"
               placeholder="HP max"
               value={hpMax}
-              onChange={(e) => { setHpMax(e.target.value); setKeyword(''); setCompanyFilterId(''); }}
+               onChange={(e) => { setHpMax(e.target.value); setKeyword(''); setCompanyFilterId(''); setPage(0); }}
               className="w-full px-3 py-2 border border-gray-200 dark:border-white/10 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500 transition bg-white dark:bg-gray-800 dark:text-white/90 dark:placeholder-white/40"
             />
           </div>
@@ -683,7 +670,7 @@ export default function ProductManagement() {
               type="number"
               placeholder="Price min"
               value={priceMin}
-              onChange={(e) => { setPriceMin(e.target.value); setKeyword(''); setCompanyFilterId(''); }}
+               onChange={(e) => { setPriceMin(e.target.value); setKeyword(''); setCompanyFilterId(''); setPage(0); }}
               className="w-full px-3 py-2 border border-gray-200 dark:border-white/10 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500 transition bg-white dark:bg-gray-800 dark:text-white/90 dark:placeholder-white/40"
             />
             <span className="text-gray-400 text-xs">-</span>
@@ -691,13 +678,13 @@ export default function ProductManagement() {
               type="number"
               placeholder="Price max"
               value={priceMax}
-              onChange={(e) => { setPriceMax(e.target.value); setKeyword(''); setCompanyFilterId(''); }}
+               onChange={(e) => { setPriceMax(e.target.value); setKeyword(''); setCompanyFilterId(''); setPage(0); }}
               className="w-full px-3 py-2 border border-gray-200 dark:border-white/10 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500 transition bg-white dark:bg-gray-800 dark:text-white/90 dark:placeholder-white/40"
             />
           </div>
           <select
             value={companyFilterId}
-            onChange={(e) => { setCompanyFilterId(e.target.value); setKeyword(''); }}
+            onChange={(e) => { setCompanyFilterId(e.target.value); setKeyword(''); setPage(0); }}
             className="px-3 py-2 border border-gray-200 dark:border-white/10 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500 transition bg-white dark:bg-gray-800 dark:text-white/90"
           >
             <option value="" className="dark:bg-gray-800 dark:text-white/70">All companies</option>
@@ -734,8 +721,10 @@ export default function ProductManagement() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-100 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02]">
+                <th className="text-left px-4 py-3.5 text-xs font-medium text-gray-400 dark:text-white/40 uppercase tracking-wider w-10">#</th>
                 <th className="text-left px-4 py-3.5 text-xs font-medium text-gray-400 dark:text-white/40 uppercase tracking-wider">Image</th>
                 <th className="text-left px-4 py-3.5 text-xs font-medium text-gray-400 dark:text-white/40 uppercase tracking-wider">Model</th>
+                <th className="text-left px-4 py-3.5 text-xs font-medium text-gray-400 dark:text-white/40 uppercase tracking-wider">HSN Code</th>
                 <th className="text-left px-4 py-3.5 text-xs font-medium text-gray-400 dark:text-white/40 uppercase tracking-wider">Company</th>
                 <th className="text-left px-4 py-3.5 text-xs font-medium text-gray-400 dark:text-white/40 uppercase tracking-wider">HP</th>
                 <th className="text-left px-4 py-3.5 text-xs font-medium text-gray-400 dark:text-white/40 uppercase tracking-wider">Stage</th>
@@ -756,7 +745,7 @@ export default function ProductManagement() {
             <tbody className="divide-y divide-gray-100 dark:divide-white/5">
               {isLoading ? (
                 <tr>
-                  <td colSpan={17} className="px-4 py-12 text-center text-sm text-gray-400 dark:text-white/40">
+                  <td colSpan={19} className="px-4 py-12 text-center text-sm text-gray-400 dark:text-white/40">
                     <div className="flex items-center justify-center gap-2">
                       <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -768,15 +757,16 @@ export default function ProductManagement() {
                 </tr>
               ) : !products || products.length === 0 ? (
                 <tr>
-                  <td colSpan={17} className="px-4 py-12 text-center text-sm text-gray-400 dark:text-white/40">
+                  <td colSpan={19} className="px-4 py-12 text-center text-sm text-gray-400 dark:text-white/40">
                     {hasAnyFilter ? 'No products match your filters.' : 'No products found.'}
                   </td>
                 </tr>
               ) : (
-                products.map((p) => {
+                paginatedProducts.map((p, idx) => {
                   const isDeleted = !!p.deletedAt;
                   return (
                     <tr key={p.id} className={`hover:bg-gray-50 dark:hover:bg-white/[0.02] transition ${isDeleted ? 'opacity-60' : ''}`}>
+                      <td className="px-4 py-3 text-xs text-gray-400 dark:text-white/40">{page * PAGE_SIZE + idx + 1}</td>
                       <td className="px-4 py-3">
                         <div className="w-10 h-10 rounded-lg overflow-hidden border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-gray-800 flex items-center justify-center cursor-pointer"
                           onClick={() => setDetailProduct(p)} title="View details">
@@ -799,6 +789,7 @@ export default function ProductManagement() {
                       <td className={`px-4 py-3 font-medium ${isDeleted ? 'line-through text-gray-400 dark:text-white/40' : 'text-gray-900 dark:text-white'}`}>
                         {p.modelName}
                       </td>
+                      <td className="px-4 py-3 font-mono text-sm text-gray-500 dark:text-white/60">{p.hsnCode || '—'}</td>
                       <td className="px-4 py-3 text-gray-500 dark:text-white/60">
                         {p.companyName || getCompanyName(p.companyId)}
                       </td>
@@ -834,6 +825,12 @@ export default function ProductManagement() {
             </tbody>
           </table>
         </div>
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          totalLabel={`${productsList.length} product${productsList.length !== 1 ? 's' : ''}`}
+          onPageChange={setPage}
+        />
       </div>
     </div>
   );

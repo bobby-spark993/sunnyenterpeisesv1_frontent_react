@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -10,6 +10,7 @@ import StatusBadge from '../../../components/StatusBadge';
 import ConfirmDialog from '../../../components/ConfirmDialog';
 import ImageUploadPreview from '../../../components/ImageUploadPreview';
 import RoleGuard from '../../../components/RoleGuard';
+import Pagination from '../../../components/Pagination';
 
 const companySchema = z.object({
   name: z.string().min(1, 'Company name is required'),
@@ -335,6 +336,8 @@ function TableActions({ company, onEdit, onToggleStatus, onSoftDelete, onRestore
 export default function CompanyManagement() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const PAGE_SIZE = 100;
+  const [page, setPage] = useState(0);
   const [showDeleted, setShowDeleted] = useState(false);
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
@@ -388,6 +391,8 @@ export default function CompanyManagement() {
 
   const filtered = (Array.isArray(companies) ? companies : [])
     .filter((c) => `${c.name} ${c.code}`.toLowerCase().includes(search.toLowerCase()));
+  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
+  const paginatedCompanies = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
   const handleToggleStatus = (id) => {
     toggleStatusMutation.mutate(id);
@@ -490,7 +495,7 @@ export default function CompanyManagement() {
             type="text"
             placeholder="Search by name or code..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setPage(0); }}
             className="w-full pl-10 pr-4 py-2.5 border border-gray-200 dark:border-white/10 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500 transition bg-white dark:bg-white/[0.06] dark:text-white/90 dark:placeholder-white/40"
           />
         </div>
@@ -512,6 +517,7 @@ export default function CompanyManagement() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-100 dark:border-white/10 bg-gray-50/50 dark:bg-white/[0.02]">
+                <th className="text-left px-4 py-3.5 text-xs font-medium text-gray-400 dark:text-white/40 uppercase tracking-wider w-10">#</th>
                 <th className="text-left px-4 py-3.5 text-xs font-medium text-gray-400 dark:text-white/40 uppercase tracking-wider">Logo</th>
                 <th className="text-left px-4 py-3.5 text-xs font-medium text-gray-400 dark:text-white/40 uppercase tracking-wider">Name</th>
                 <th className="text-left px-4 py-3.5 text-xs font-medium text-gray-400 dark:text-white/40 uppercase tracking-wider">Code</th>
@@ -525,7 +531,7 @@ export default function CompanyManagement() {
             <tbody className="divide-y divide-gray-100 dark:divide-white/5">
               {isLoading ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center text-sm text-gray-400 dark:text-white/40">
+                  <td colSpan={9} className="px-4 py-12 text-center text-sm text-gray-400 dark:text-white/40">
                     <div className="flex items-center justify-center gap-2">
                       <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -537,15 +543,16 @@ export default function CompanyManagement() {
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center text-sm text-gray-400 dark:text-white/40">
+                  <td colSpan={9} className="px-4 py-12 text-center text-sm text-gray-400 dark:text-white/40">
                     {search ? 'No companies match your search.' : 'No companies found.'}
                   </td>
                 </tr>
               ) : (
-                filtered.map((c) => {
+                paginatedCompanies.map((c, idx) => {
                   const isDeleted = !!c.deletedAt;
                   return (
                     <tr key={c.id} className={`hover:bg-gray-50 dark:hover:bg-white/[0.02] transition ${isDeleted ? 'opacity-60' : ''}`}>
+                      <td className="px-4 py-3 text-xs text-gray-400 dark:text-white/40">{page * PAGE_SIZE + idx + 1}</td>
                       <td className="px-4 py-3">
                         <div className="w-10 h-10 rounded-lg overflow-hidden border border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-gray-800 flex items-center justify-center cursor-pointer"
                           onClick={() => setDetailCompany(c)} title="View details">
@@ -592,6 +599,12 @@ export default function CompanyManagement() {
             </tbody>
           </table>
         </div>
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          totalLabel={`${filtered.length} compan${filtered.length !== 1 ? 'ies' : 'y'}`}
+          onPageChange={setPage}
+        />
       </div>
     </div>
   );

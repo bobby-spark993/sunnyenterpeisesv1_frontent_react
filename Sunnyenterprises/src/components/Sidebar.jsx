@@ -21,6 +21,7 @@ const menuConfig = {
     { label: 'Users', icon: '👥', path: '/admin/users' },
     { label: 'Companies', icon: '🏭', path: '/admin/companies' },
     { label: 'Products', icon: '📦', path: '/admin/products' },
+    { label: 'Purchases', icon: '🛒', path: '/admin/purchase' },
     { label: 'System Settings', icon: '⚙️', path: '#' },
     { label: 'Analytics', icon: '📈', path: '#' },
   ],

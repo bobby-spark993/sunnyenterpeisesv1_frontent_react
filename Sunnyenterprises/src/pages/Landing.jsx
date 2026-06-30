@@ -1,4 +1,4 @@
-import LandingNavbar from '../components/LandingNavbar';
+import Navbar from '../components/Navbar';
 import HeroSection from '../components/HeroSection';
 import FeaturesSection from '../components/FeaturesSection';
 import ProductsSection from '../components/ProductsSection';
@@ -9,7 +9,7 @@ import Footer from '../components/Footer';
 export default function Landing() {
   return (
     <div className="min-h-screen">
-      <LandingNavbar />
+      <Navbar />
       <HeroSection />
       <FeaturesSection />
       <ProductsSection />

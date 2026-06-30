@@ -28,7 +28,12 @@ const productApi = {
     return api.post(BASE, fd);
   },
 
-  update: (id, payload) => api.put(`${BASE}/${id}`, payload),
+  update: (id, data, imageFile) => {
+    const fd = new FormData();
+    fd.append('data', new Blob([JSON.stringify(data)], { type: 'application/json' }));
+    if (imageFile) fd.append('image', imageFile);
+    return api.put(`${BASE}/${id}`, fd);
+  },
 
   updateImage: (id, imageFile) => {
     const fd = new FormData();

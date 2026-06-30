@@ -11,8 +11,12 @@ import AdminDashboard from './pages/dashboard/AdminDashboard';
 import AdminUsers from './pages/dashboard/admin/Users';
 import CompanyManagement from './pages/dashboard/admin/CompanyManagement';
 import ProductManagement from './pages/dashboard/admin/ProductManagement';
+import PurchaseList from './pages/dashboard/admin/PurchaseList';
+import PurchaseForm from './pages/dashboard/admin/PurchaseForm';
+import PurchaseDetail from './pages/dashboard/admin/PurchaseDetail';
 import ManagerDashboard from './pages/dashboard/ManagerDashboard';
 import ModeratorDashboard from './pages/dashboard/ModeratorDashboard';
+import SearchResults from './pages/dashboard/SearchResults';
 import Unauthorized from './pages/Unauthorized';
 import NotFound from './pages/NotFound';
 
@@ -87,6 +91,46 @@ export default function App() {
             }
           />
           <Route
+            path="/admin/purchase"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                <DashboardLayout>
+                  <PurchaseList />
+                </DashboardLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/purchase/new"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                <DashboardLayout>
+                  <PurchaseForm />
+                </DashboardLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/purchase/:id"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                <DashboardLayout>
+                  <PurchaseDetail />
+                </DashboardLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/purchase/:id/edit"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN', 'MANAGER']}>
+                <DashboardLayout>
+                  <PurchaseForm />
+                </DashboardLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/manager/dashboard"
             element={
               <ProtectedRoute allowedRoles={['MANAGER']}>
@@ -107,6 +151,16 @@ export default function App() {
             }
           />
 
+          <Route
+            path="/search"
+            element={
+              <ProtectedRoute allowedRoles={['USER', 'CLIENT', 'ADMIN', 'MANAGER', 'MODERATOR']}>
+                <DashboardLayout>
+                  <SearchResults />
+                </DashboardLayout>
+              </ProtectedRoute>
+            }
+          />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </AuthProvider>

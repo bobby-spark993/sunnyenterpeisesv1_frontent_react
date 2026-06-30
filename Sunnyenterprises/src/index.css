@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+@theme {
+  --animate-wave: wave 4s ease-in-out infinite;
+}
+
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {

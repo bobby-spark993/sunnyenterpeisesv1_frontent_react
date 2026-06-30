@@ -44,19 +44,6 @@ export default function HeroSection() {
           </Link>
         </div>
       </div>
-
-      <div className="absolute bottom-0 left-0 right-0">
-        <svg viewBox="0 0 1440 120" preserveAspectRatio="none" className="w-full h-auto">
-          <path
-            d="M0,60 C240,120 480,0 720,60 C960,120 1200,0 1440,60 L1440,120 L0,120 Z"
-            className="text-white dark:text-gray-900 fill-current"
-          />
-          <path
-            d="M0,80 C240,110 480,50 720,80 C960,110 1200,50 1440,80 L1440,120 L0,120 Z"
-            className="text-white/60 dark:text-gray-900/60 fill-current"
-          />
-        </svg>
-      </div>
     </section>
   );
 }

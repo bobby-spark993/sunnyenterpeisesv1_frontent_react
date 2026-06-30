@@ -70,7 +70,7 @@ export default function Login() {
       <div className="relative z-10 w-full max-w-md">
         <Brand variant="page" subtitle="Sign in to your account" />
 
-        <div className="bg-white rounded-xl shadow-lg p-8 dark:bg-white/[0.08] dark:backdrop-blur-xl dark:border dark:border-white/10 dark:shadow-2xl dark:shadow-black/30">
+        <div className="bg-white/70 backdrop-blur-xl rounded-xl shadow-lg p-8 border border-white/30 dark:bg-white/[0.08] dark:backdrop-blur-xl dark:border dark:border-white/10 dark:shadow-2xl dark:shadow-black/30">
           {error && (
             <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm dark:bg-red-500/10 dark:border-red-500/20 dark:text-red-300">
               {error}
